@@ -144,6 +144,36 @@ int main() {
 
         });
 
+        //Обработчик нажатий на кнопки inline-клавиатуры
+        bot.getEvents().onCallbackQuery([&bot](TgBot::CallbackQuery::Ptr query) {
+            const string callbackData = query->data.value_or(""); //Получаем данные, связанные с нажатой кнопкой
+            const int64_t userId = query->from->id;               //Получаем идентификатор пользователя, который нажал кнопку
+
+            //Обработка нажатия кнопки "Курсы валют"
+            if (callbackData == "rates") {
+                bot.getApi().sendMessage(userId, 
+                    "Скоро здесь будут курсы валют!\n"
+                );
+            }
+            //Обработка нажатия кнопки "Конвертировать валюту"
+            else if (callbackData == "convert") {
+                bot.getApi().sendMessage(userId, 
+                    "Скоро здесь будет возможность конвертировать валюту!\n"
+                );
+            }
+            //Обработка нажатия кнопки "Помощь"
+            else if (callbackData == "help") {
+                bot.getApi().sendMessage(userId, 
+                    "Доступные команды:\n\n"
+                    "/help - справка по командам\n"
+                    "/start - начать работу с ботом\n"
+                );
+            }
+
+            //Уведомляем Telegram, что запрос обработан
+            bot.getApi().answerCallbackQuery(query->id);
+        });
+
         cout << "Bot is running. Press Ctrl+C to stop.\n";
 
         //Получение обновлений от Telegram и обработка сообщений
