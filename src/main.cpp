@@ -72,8 +72,58 @@ int main() {
         const TgBot::User::Ptr me = bot.getApi().getMe();
         //Выводим информацию о боте
         cout << "Connected to Telegram API as @" << me->username.value_or("unknown") << "\n";
-        cout << "Bot name: " << me->firstName << "\n";
-        cout << "Telegram API is working!\n";
+
+        //Обработчик всех входящих сообщений
+        bot.getEvents().onAnyMessage([&bot](TgBot::Message::Ptr message) {
+            //Проверяем, что сообщение не пустое и содержит текст
+            if (!message->text.has_value()) {
+                return;
+            }
+            //Получаем текст сообщения
+            string command = message->text.value();
+            //Учитываем возможные аргументы команд
+            const size_t spacePosition = command.find(' ');
+            if (spacePosition != string::npos) {
+                command = command.substr(0, spacePosition);
+            }
+            
+            //Убираем имя бота из команды, если оно указано (например, /start@CurrencyConverterBot)
+            const size_t atPosition = command.find('@');
+            if (atPosition != string::npos) {
+                command = command.substr(0, atPosition);
+            }
+
+            //Обрабатываем команду /start
+            if (command == "/start") {
+                bot.getApi().sendMessage(message->chat->id, 
+                    "Привет! Я CurrencyConverterBot.\n\n"
+                    "Испльзуй /help, чтобы узнать мои команды."
+                );
+            }
+            //Обрабатываем команду /help
+            else if (command == "/help") {
+                bot.getApi().sendMessage(message->chat->id, 
+                    "Доступные команды:\n\n"
+                    "/help - справка по командам\n"
+                    "/start - начать работу с ботом\n"
+                );
+            }
+            //Обработка неизвестных команд
+            else {
+                bot.getApi().sendMessage(message->chat->id, 
+                    "Неизвестная команда. Используй /help, чтобы узнать мои команды."
+                );
+            }
+
+        });
+
+        cout << "Bot is running. Press Ctrl+C to stop.\n";
+
+        //Получение обновлений от Telegram и обработка сообщений
+        TgBot::TgLongPoll longPoll(bot);
+        while (true) {
+            longPoll.start();
+        }
     }
     catch (const exception& e) {
         cerr << "\nError: " << e.what() << "\n";
