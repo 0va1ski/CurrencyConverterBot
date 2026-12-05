@@ -2,7 +2,8 @@
 #include <fstream>   //Чтение содержимого файлов (.env)
 #include <string>
 #include <optional>  //Использование std::optional для безопасного доступа к значениям
-#include <stdexcept> //Обработка исключений 
+#include <stdexcept> //Обработка исключений
+#include <variant>   //Использование std::variant для хранения различных типов данных
 
 #include <tgbot/tgbot.h>
 using namespace std;
@@ -54,6 +55,48 @@ string loadBotToken() {
 }
 
 
+//Создание меню
+TgBot::InlineKeyboardMarkup::Ptr createMainMenu() {
+    //Создаем объект inline клавиатуры
+    TgBot::InlineKeyboardMarkup::Ptr keyboard(new TgBot::InlineKeyboardMarkup);
+
+    //Создаем кнопку для получения текущего курса валют
+    TgBot::InlineKeyboardButton::Ptr ratesButton(new TgBot::InlineKeyboardButton);
+    ratesButton->text = "Курсы валют";
+    ratesButton->callbackData = "rates";
+    //Добавляем кнопку в клавиатуру
+    keyboard->inlineKeyboard.push_back({ ratesButton });
+
+    //Создаем кнопку для конвертации валюты
+    TgBot::InlineKeyboardButton::Ptr convertButton(new TgBot::InlineKeyboardButton);
+    convertButton->text = "Конвертировать валюту";
+    convertButton->callbackData = "convert";
+    //Добавляем кнопку в клавиатуру
+    keyboard->inlineKeyboard.push_back({ convertButton });
+
+    //Создаем кнопку помощи
+    TgBot::InlineKeyboardButton::Ptr helpButton(new TgBot::InlineKeyboardButton);
+    helpButton->text = "Помощь";
+    helpButton->callbackData = "help";
+    //Добавляем кнопку в клавиатуру
+    keyboard->inlineKeyboard.push_back({ helpButton });
+
+    return keyboard;
+}
+
+//Создание кнопки назад для возврата в главное меню
+TgBot::InlineKeyboardMarkup::Ptr createBackButton() {
+    TgBot::InlineKeyboardMarkup::Ptr keyboard(new TgBot::InlineKeyboardMarkup);
+
+    TgBot::InlineKeyboardButton::Ptr backButton(new TgBot::InlineKeyboardButton);
+    backButton->text = "Назад в главное меню";
+    backButton->callbackData = "back";
+    keyboard->inlineKeyboard.push_back({ backButton });
+
+    return keyboard;
+}
+
+
 //Точка входа в программу
 int main() {
     try{
@@ -93,32 +136,12 @@ int main() {
                 command = command.substr(0, atPosition);
             }
 
+            
+
             //Обрабатываем команду /start
             if (command == "/start") {
-                //Создаем объект inline клавиатуры с кнопками
-                TgBot::InlineKeyboardMarkup::Ptr keyboard(new TgBot::InlineKeyboardMarkup);
-
-                //Создаем кнопку для получения текущего курса валют
-                TgBot::InlineKeyboardButton::Ptr ratesButton(new TgBot::InlineKeyboardButton);
-                ratesButton->text = "Курсы валют";
-                ratesButton->callbackData = "rates";
-                //Добавляем кнопку в клавиатуру
-                keyboard->inlineKeyboard.push_back({ ratesButton });
-
-                //Создаем кнопку для конвертации валюты
-                TgBot::InlineKeyboardButton::Ptr convertButton(new TgBot::InlineKeyboardButton);
-                convertButton->text = "Конвертировать валюту";
-                convertButton->callbackData = "convert";
-                //Добавляем кнопку в клавиатуру
-                keyboard->inlineKeyboard.push_back({ convertButton });
-
-                //Создаем кнопку помощи
-                TgBot::InlineKeyboardButton::Ptr helpButton(new TgBot::InlineKeyboardButton);
-                helpButton->text = "Помощь";
-                helpButton->callbackData = "help";
-                //Добавляем кнопку в клавиатуру
-                keyboard->inlineKeyboard.push_back({ helpButton });
-
+                //Создаем меню с кнопками для ответа пользователю
+                TgBot::InlineKeyboardMarkup::Ptr keyboard = createMainMenu();
                 bot.getApi().sendMessage(message->chat->id, 
                     "Привет! Я CurrencyConverterBot.\n"
                     "Используй кнопки, чтобы узнать текущий курс валют или конвертировать валюту.\n\n",
@@ -130,9 +153,12 @@ int main() {
             //Обрабатываем команду /help
             else if (command == "/help") {
                 bot.getApi().sendMessage(message->chat->id, 
-                    "Доступные команды:\n\n"
-                    "/help - справка по командам\n"
+                    "Доступные команды и кнопки:\n\n"
                     "/start - начать работу с ботом\n"
+                    "/help - получить помощь\n\n"
+                    "Курсы валют - нажмите, чтобы узнать текущий курс валюты\n"
+                    "Конвертировать валюту - нажмите, чтобы конвертировать валюту\n"
+                    "Помощь - справка по командам\n"
                 );
             }
             //Обработка неизвестных команд
@@ -146,27 +172,84 @@ int main() {
 
         //Обработчик нажатий на кнопки inline-клавиатуры
         bot.getEvents().onCallbackQuery([&bot](TgBot::CallbackQuery::Ptr query) {
-            const string callbackData = query->data.value_or(""); //Получаем данные, связанные с нажатой кнопкой
-            const int64_t userId = query->from->id;               //Получаем идентификатор пользователя, который нажал кнопку
+            //Проверка наличия сообщений
+            if (!query->message) {
+                bot.getApi().answerCallbackQuery(query->id, "Ошибка: сообщение не найдено.");
+                return;
+            }
+
+            //Получаем данные, связанные с нажатой кнопкой
+            const string callbackData = query->data.value_or(""); 
+
+            //Получение обычного сообщения из MaybeInaccessibleMessage
+            auto message = get_if<TgBot::Message::Ptr>(&query->message->value);
+            //Проверка доступности сообщения
+            if (message == nullptr || !(*message)->chat) {
+                bot.getApi().answerCallbackQuery(query->id, "Ошибка: сообщение недоступно.");
+                return;
+            }
+
+            //Получение идентификатор сообщения и чата
+            const auto messageId = (*message)->messageId;
+            const auto chatId = (*message)->chat->id;
+
+            //Создаем кнопку Назад для возврата в главное меню
+            TgBot::InlineKeyboardMarkup::Ptr backButton = createBackButton();
 
             //Обработка нажатия кнопки "Курсы валют"
             if (callbackData == "rates") {
-                bot.getApi().sendMessage(userId, 
-                    "Скоро здесь будут курсы валют!\n"
+                bot.getApi().editMessageText(
+                    "Скоро здесь буду курсы валют!\n",
+                    chatId,
+                    messageId,
+                    "",
+                    "",
+                    nullptr,
+                    backButton
                 );
             }
             //Обработка нажатия кнопки "Конвертировать валюту"
             else if (callbackData == "convert") {
-                bot.getApi().sendMessage(userId, 
-                    "Скоро здесь будет возможность конвертировать валюту!\n"
+                bot.getApi().editMessageText(
+                    "Скоро здесь будет возможность конвертировать валюту!\n",
+                    chatId,
+                    messageId,
+                    "",
+                    "",
+                    nullptr,
+                    backButton
                 );
             }
             //Обработка нажатия кнопки "Помощь"
             else if (callbackData == "help") {
-                bot.getApi().sendMessage(userId, 
-                    "Доступные команды:\n\n"
-                    "/help - справка по командам\n"
+                bot.getApi().editMessageText(
+                    "Доступные команды и кнопки:\n\n"
                     "/start - начать работу с ботом\n"
+                    "/help - получить помощь\n\n"
+                    "Курсы валют - нажмите, чтобы узнать текущий курс валюты\n"
+                    "Конвертировать валюту - нажмите, чтобы конвертировать валюту\n"
+                    "Помощь - справка по командам\n",
+                    chatId,
+                    messageId,
+                    "",
+                    "",
+                    nullptr,
+                    backButton
+                );
+            }
+            //Обработка нажатия кнопки "Назад в главное меню"
+            else if (callbackData == "back") {
+                //Создаем главное меню с кнопками для ответа пользователю
+                TgBot::InlineKeyboardMarkup::Ptr mainMenu = createMainMenu();
+                bot.getApi().editMessageText(
+                    "Вы вернулись в главное меню.\n"
+                    "Используй кнопки, чтобы узнать текущий курс валют или конвертировать валюту.\n\n",
+                    chatId,
+                    messageId,
+                    "",
+                    "",
+                    nullptr,
+                    mainMenu
                 );
             }
 
