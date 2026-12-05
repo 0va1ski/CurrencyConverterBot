@@ -95,9 +95,36 @@ int main() {
 
             //Обрабатываем команду /start
             if (command == "/start") {
+                //Создаем объект inline клавиатуры с кнопками
+                TgBot::InlineKeyboardMarkup::Ptr keyboard(new TgBot::InlineKeyboardMarkup);
+
+                //Создаем кнопку для получения текущего курса валют
+                TgBot::InlineKeyboardButton::Ptr ratesButton(new TgBot::InlineKeyboardButton);
+                ratesButton->text = "Курсы валют";
+                ratesButton->callbackData = "rates";
+                //Добавляем кнопку в клавиатуру
+                keyboard->inlineKeyboard.push_back({ ratesButton });
+
+                //Создаем кнопку для конвертации валюты
+                TgBot::InlineKeyboardButton::Ptr convertButton(new TgBot::InlineKeyboardButton);
+                convertButton->text = "Конвертировать валюту";
+                convertButton->callbackData = "convert";
+                //Добавляем кнопку в клавиатуру
+                keyboard->inlineKeyboard.push_back({ convertButton });
+
+                //Создаем кнопку помощи
+                TgBot::InlineKeyboardButton::Ptr helpButton(new TgBot::InlineKeyboardButton);
+                helpButton->text = "Помощь";
+                helpButton->callbackData = "help";
+                //Добавляем кнопку в клавиатуру
+                keyboard->inlineKeyboard.push_back({ helpButton });
+
                 bot.getApi().sendMessage(message->chat->id, 
-                    "Привет! Я CurrencyConverterBot.\n\n"
-                    "Испльзуй /help, чтобы узнать мои команды."
+                    "Привет! Я CurrencyConverterBot.\n"
+                    "Используй кнопки, чтобы узнать текущий курс валют или конвертировать валюту.\n\n",
+                    nullptr,
+                    nullptr,
+                    keyboard
                 );
             }
             //Обрабатываем команду /help
