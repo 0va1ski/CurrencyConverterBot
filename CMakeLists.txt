@@ -17,6 +17,14 @@ add_executable(CurrencyConverterBot
     src/main.cpp
 )
 
+#Добавляем поддиректорию с библиотекой tgbot-cpp
+add_subdirectory(external/tgbot-cpp)
+
+#Подключение библиотеки tgbot-cpp к нашему проекту
+target_link_libraries(CurrencyConverterBot PRIVATE 
+    TgBot::TgBot
+)
+
 #Папка с заголовочными файлами
 target_include_directories(CurrencyConverterBot PRIVATE
     ${PROJECT_SOURCE_DIR}/include
