@@ -12,17 +12,23 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+#Добавляем поддиректорию с библиотекой tgbot-cpp
+add_subdirectory(external/tgbot-cpp)
+
+#Поиск необходимых библиотек
+find_package(CURL REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
+
 #Создаем исполняемый файл из исходного кода
 add_executable(CurrencyConverterBot
     src/main.cpp
 )
 
-#Добавляем поддиректорию с библиотекой tgbot-cpp
-add_subdirectory(external/tgbot-cpp)
-
-#Подключение библиотеки tgbot-cpp к нашему проекту
+#Подключение библиотек к нашему проекту
 target_link_libraries(CurrencyConverterBot PRIVATE 
     TgBot::TgBot
+    CURL::libcurl
+    nlohmann_json::nlohmann_json
 )
 
 #Папка с заголовочными файлами
